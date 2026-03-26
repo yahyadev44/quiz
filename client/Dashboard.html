@@ -1,0 +1,1214 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>QuizBattle — Host Dashboard</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600&display=swap"
+      rel="stylesheet"
+    />
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    <script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
+    <style>
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+      :root {
+        --bg: #09090f;
+        --s1: #111118;
+        --s2: #18181f;
+        --s3: #202028;
+        --border: #2c2c3a;
+        --border2: #3a3a4a;
+        --purple: #8b7cf8;
+        --purple-dim: rgba(139, 124, 248, 0.12);
+        --green: #4ade80;
+        --green-dim: rgba(74, 222, 128, 0.1);
+        --red: #f87171;
+        --red-dim: rgba(248, 113, 113, 0.1);
+        --amber: #fbbf24;
+        --amber-dim: rgba(251, 191, 36, 0.1);
+        --blue: #60a5fa;
+        --text: #e2e2ee;
+        --muted: #6b6b8a;
+        --muted2: #4a4a60;
+        --r: 10px;
+      }
+      body {
+        font-family: "DM Sans", sans-serif;
+        background: var(--bg);
+        color: var(--text);
+        min-height: 100vh;
+        font-size: 14px;
+      }
+
+      /* ── Layout ── */
+      .topbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 14px 24px;
+        background: var(--s1);
+        border-bottom: 1px solid var(--border);
+        position: sticky;
+        top: 0;
+        z-index: 10;
+      }
+      .brand {
+        font-family: "Syne", sans-serif;
+        font-weight: 800;
+        font-size: 1.1rem;
+        color: var(--purple);
+      }
+      .brand span {
+        color: var(--muted);
+        font-weight: 400;
+        font-size: 0.8rem;
+        margin-left: 8px;
+      }
+      .main {
+        display: flex;
+        height: calc(100vh - 53px);
+        overflow: hidden;
+      }
+      .sidebar {
+        width: 280px;
+        flex-shrink: 0;
+        background: var(--s1);
+        border-right: 1px solid var(--border);
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+      }
+      .content {
+        flex: 1;
+        overflow-y: auto;
+        padding: 24px;
+      }
+
+      /* ── Cards ── */
+      .card {
+        background: var(--s2);
+        border: 1px solid var(--border);
+        border-radius: var(--r);
+        padding: 18px 20px;
+        margin-bottom: 16px;
+      }
+      .card-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 14px;
+      }
+      .card-title {
+        font-family: "Syne", sans-serif;
+        font-weight: 700;
+        font-size: 0.9rem;
+        color: var(--muted);
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+      }
+
+      /* ── Stat boxes ── */
+      .stat-grid {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 12px;
+        margin-bottom: 20px;
+      }
+      .stat-box {
+        background: var(--s2);
+        border: 1px solid var(--border);
+        border-radius: var(--r);
+        padding: 16px;
+        text-align: center;
+      }
+      .stat-num {
+        font-family: "Syne", sans-serif;
+        font-weight: 800;
+        font-size: 1.8rem;
+        line-height: 1;
+        margin-bottom: 4px;
+      }
+      .stat-label {
+        color: var(--muted);
+        font-size: 0.75rem;
+      }
+
+      /* ── Room list (sidebar) ── */
+      .sidebar-header {
+        padding: 16px;
+        border-bottom: 1px solid var(--border);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+      }
+      .sidebar-title {
+        font-family: "Syne", sans-serif;
+        font-weight: 700;
+        font-size: 0.85rem;
+      }
+      .room-list {
+        overflow-y: auto;
+        flex: 1;
+        padding: 8px;
+      }
+      .room-item {
+        padding: 12px 14px;
+        border-radius: 8px;
+        margin-bottom: 6px;
+        cursor: pointer;
+        border: 1.5px solid transparent;
+        transition: all 0.15s;
+      }
+      .room-item:hover {
+        background: var(--s3);
+      }
+      .room-item.active {
+        background: var(--purple-dim);
+        border-color: var(--purple);
+      }
+      .room-code {
+        font-family: "DM Mono", monospace;
+        font-weight: 500;
+        font-size: 1rem;
+        color: var(--purple);
+        letter-spacing: 2px;
+      }
+      .room-meta {
+        color: var(--muted);
+        font-size: 0.75rem;
+        margin-top: 4px;
+        display: flex;
+        gap: 8px;
+      }
+
+      /* ── Status badges ── */
+      .badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        padding: 2px 8px;
+        border-radius: 99px;
+        font-size: 0.7rem;
+        font-weight: 600;
+      }
+      .badge-waiting {
+        background: var(--amber-dim);
+        color: var(--amber);
+      }
+      .badge-live {
+        background: var(--green-dim);
+        color: var(--green);
+      }
+      .badge-done {
+        background: var(--s3);
+        color: var(--muted);
+      }
+      .dot {
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: currentColor;
+      }
+      .dot-pulse {
+        animation: pulse 1.2s ease-in-out infinite;
+      }
+      @keyframes pulse {
+        0%,
+        100% {
+          opacity: 1;
+        }
+        50% {
+          opacity: 0.3;
+        }
+      }
+
+      /* ── Player table ── */
+      .table {
+        width: 100%;
+        border-collapse: collapse;
+      }
+      .table th {
+        text-align: left;
+        padding: 8px 12px;
+        color: var(--muted);
+        font-size: 0.75rem;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        border-bottom: 1px solid var(--border);
+      }
+      .table td {
+        padding: 10px 12px;
+        border-bottom: 1px solid var(--border);
+      }
+      .table tr:last-child td {
+        border-bottom: none;
+      }
+      .table tr:hover td {
+        background: var(--s3);
+      }
+      .rank {
+        font-family: "Syne", sans-serif;
+        font-weight: 700;
+        color: var(--muted);
+      }
+      .score {
+        font-family: "Syne", sans-serif;
+        font-weight: 700;
+        color: var(--green);
+      }
+
+      /* ── Answer distribution bar ── */
+      .answer-dist {
+        margin-top: 12px;
+      }
+      .ans-row {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin-bottom: 8px;
+      }
+      .ans-label {
+        width: 24px;
+        height: 24px;
+        border-radius: 6px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: 700;
+        font-size: 0.75rem;
+        flex-shrink: 0;
+      }
+      .ans-label.correct {
+        background: var(--green-dim);
+        color: var(--green);
+        border: 1px solid var(--green);
+      }
+      .ans-label.wrong {
+        background: var(--s3);
+        color: var(--muted);
+      }
+      .ans-bar-wrap {
+        flex: 1;
+        background: var(--s3);
+        border-radius: 99px;
+        height: 8px;
+        overflow: hidden;
+      }
+      .ans-bar {
+        height: 100%;
+        border-radius: 99px;
+        transition: width 0.5s;
+      }
+      .ans-bar.correct {
+        background: var(--green);
+      }
+      .ans-bar.wrong {
+        background: var(--border2);
+      }
+      .ans-count {
+        min-width: 28px;
+        text-align: right;
+        font-family: "Syne", sans-serif;
+        font-weight: 700;
+        font-size: 0.85rem;
+      }
+      .ans-text {
+        flex: 2;
+        color: var(--muted);
+        font-size: 0.8rem;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      /* ── Log stream ── */
+      .log-wrap {
+        background: var(--bg);
+        border-radius: 8px;
+        padding: 12px;
+        max-height: 200px;
+        overflow-y: auto;
+        font-family: "DM Mono", monospace;
+        font-size: 0.75rem;
+      }
+      .log-entry {
+        padding: 3px 0;
+        border-bottom: 1px solid var(--border);
+        display: flex;
+        gap: 10px;
+      }
+      .log-time {
+        color: var(--muted2);
+        flex-shrink: 0;
+      }
+      .log-correct {
+        color: var(--green);
+      }
+      .log-wrong {
+        color: var(--red);
+      }
+
+      /* ── Buttons ── */
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 8px 16px;
+        border-radius: 8px;
+        font-size: 0.85rem;
+        font-weight: 600;
+        font-family: "DM Sans", sans-serif;
+        cursor: pointer;
+        border: none;
+        transition: all 0.15s;
+      }
+      .btn:active {
+        transform: scale(0.97);
+      }
+      .btn-purple {
+        background: var(--purple);
+        color: #fff;
+      }
+      .btn-purple:hover {
+        opacity: 0.85;
+      }
+      .btn-outline {
+        background: transparent;
+        border: 1px solid var(--border2);
+        color: var(--text);
+      }
+      .btn-outline:hover {
+        border-color: var(--purple);
+        color: var(--purple);
+      }
+      .btn-sm {
+        padding: 5px 12px;
+        font-size: 0.8rem;
+      }
+      .btn-red {
+        background: var(--red-dim);
+        color: var(--red);
+        border: 1px solid rgba(248, 113, 113, 0.3);
+      }
+      .btn-green {
+        background: var(--green-dim);
+        color: var(--green);
+        border: 1px solid rgba(74, 222, 128, 0.3);
+      }
+      .btn:disabled {
+        opacity: 0.35;
+        cursor: not-allowed;
+      }
+
+      /* ── Big room code display ── */
+      .room-code-hero {
+        font-family: "DM Mono", monospace;
+        font-size: 2.5rem;
+        font-weight: 500;
+        letter-spacing: 10px;
+        color: var(--purple);
+        background: var(--purple-dim);
+        border: 1.5px dashed rgba(139, 124, 248, 0.4);
+        border-radius: var(--r);
+        padding: 14px 24px;
+        display: inline-block;
+      }
+
+      /* ── Progress bar soal ── */
+      .q-progress-wrap {
+        background: var(--s3);
+        border-radius: 99px;
+        height: 6px;
+      }
+      .q-progress {
+        height: 100%;
+        border-radius: 99px;
+        background: var(--purple);
+        transition: width 0.3s;
+      }
+
+      /* ── Timer ring ── */
+      .timer-ring {
+        font-family: "Syne", sans-serif;
+        font-weight: 800;
+        font-size: 2rem;
+        color: var(--amber);
+      }
+
+      /* ── Empty state ── */
+      .empty {
+        text-align: center;
+        padding: 48px;
+        color: var(--muted);
+      }
+      .empty-icon {
+        font-size: 2.5rem;
+        margin-bottom: 12px;
+      }
+
+      /* ── Flex utils ── */
+      .flex {
+        display: flex;
+      }
+      .items-center {
+        align-items: center;
+      }
+      .gap-8 {
+        gap: 8px;
+      }
+      .gap-12 {
+        gap: 12px;
+      }
+      .justify-between {
+        justify-content: space-between;
+      }
+      .mt-8 {
+        margin-top: 8px;
+      }
+      .mt-12 {
+        margin-top: 12px;
+      }
+      .mt-16 {
+        margin-top: 16px;
+      }
+      .mt-20 {
+        margin-top: 20px;
+      }
+      .text-muted {
+        color: var(--muted);
+      }
+      .text-green {
+        color: var(--green);
+      }
+      .text-red {
+        color: var(--red);
+      }
+      .text-amber {
+        color: var(--amber);
+      }
+      .text-purple {
+        color: var(--purple);
+      }
+      .fw-bold {
+        font-weight: 700;
+      }
+      .font-mono {
+        font-family: "DM Mono", monospace;
+      }
+      .grid2 {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 16px;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="app">
+      <!-- ── TOPBAR ── -->
+      <div class="topbar">
+        <div class="flex items-center gap-12">
+          <div class="brand">QuizBattle <span>Host Dashboard</span></div>
+          <div v-if="connected" class="badge badge-live">
+            <div class="dot dot-pulse"></div>
+            Terhubung
+          </div>
+          <div v-else class="badge badge-waiting">
+            <div class="dot"></div>
+            Terputus
+          </div>
+        </div>
+        <div class="flex items-center gap-8">
+          <span class="text-muted" style="font-size: 0.8rem"
+            >{{ new Date().toLocaleTimeString('id-ID') }} — {{ allRooms.length
+            }} room aktif</span
+          >
+          <button class="btn btn-purple btn-sm" @click="createRoom">
+            + Buat Room Baru
+          </button>
+        </div>
+      </div>
+
+      <div class="main">
+        <!-- ── SIDEBAR: daftar room ── -->
+        <div class="sidebar">
+          <div class="sidebar-header">
+            <span class="sidebar-title">Daftar Room</span>
+            <span class="badge badge-waiting">{{ allRooms.length }}</span>
+          </div>
+          <div class="room-list">
+            <div
+              v-if="allRooms.length === 0"
+              style="
+                padding: 24px;
+                text-align: center;
+                color: var(--muted);
+                font-size: 0.8rem;
+              "
+            >
+              Belum ada room.<br />Buat room baru dulu.
+            </div>
+            <div
+              v-for="r in allRooms"
+              :key="r.roomCode"
+              class="room-item"
+              :class="{ active: activeRoom && activeRoom.roomCode === r.roomCode }"
+              @click="selectRoom(r.roomCode)"
+            >
+              <div class="flex items-center justify-between">
+                <div class="room-code">{{ r.roomCode }}</div>
+                <div v-if="r.finished" class="badge badge-done">Selesai</div>
+                <div v-else-if="r.started" class="badge badge-live">
+                  <div class="dot dot-pulse"></div>
+                  Live
+                </div>
+                <div v-else class="badge badge-waiting">Menunggu</div>
+              </div>
+              <div class="room-meta">
+                <span>👤 {{ r.playerCount }} pemain</span>
+                <span v-if="r.started && !r.finished"
+                  >Soal {{ r.currentQuestion }}/{{ r.totalQuestions }}</span
+                >
+              </div>
+            </div>
+          </div>
+          <div style="padding: 12px; border-top: 1px solid var(--border)">
+            <button
+              class="btn btn-outline"
+              style="width: 100%; font-size: 0.8rem"
+              @click="refreshRooms"
+            >
+              ↻ Refresh
+            </button>
+          </div>
+        </div>
+
+        <!-- ── KONTEN UTAMA ── -->
+        <div class="content">
+          <!-- Jika belum pilih room -->
+          <div v-if="!activeRoom" class="empty">
+            <div class="empty-icon">📊</div>
+            <div class="fw-bold">Pilih room dari sidebar</div>
+            <div class="text-muted mt-8" style="font-size: 0.85rem">
+              atau buat room baru untuk memulai sesi kuis
+            </div>
+            <button class="btn btn-purple mt-16" @click="createRoom">
+              + Buat Room Baru
+            </button>
+          </div>
+
+          <!-- Detail room terpilih -->
+          <div v-if="activeRoom">
+            <!-- Header room -->
+            <div
+              class="flex items-center justify-between"
+              style="margin-bottom: 20px"
+            >
+              <div>
+                <div class="flex items-center gap-12">
+                  <div class="room-code-hero">{{ activeRoom.roomCode }}</div>
+                  <div>
+                    <div
+                      v-if="activeRoom.finished"
+                      class="badge badge-done"
+                      style="font-size: 0.85rem"
+                    >
+                      ✓ Selesai
+                    </div>
+                    <div
+                      v-else-if="activeRoom.started"
+                      class="badge badge-live"
+                      style="font-size: 0.85rem"
+                    >
+                      <div class="dot dot-pulse"></div>
+                      Sedang Berlangsung
+                    </div>
+                    <div
+                      v-else
+                      class="badge badge-waiting"
+                      style="font-size: 0.85rem"
+                    >
+                      ⏳ Menunggu Pemain
+                    </div>
+                    <div class="text-muted mt-8" style="font-size: 0.75rem">
+                      Dibuat {{ formatTime(activeRoom.createdAt) }}
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div class="flex gap-8">
+                <button
+                  v-if="!activeRoom.started && !activeRoom.finished"
+                  class="btn btn-green"
+                  :disabled="activeRoom.players.length === 0"
+                  @click="startGame"
+                >
+                  ▶ Mulai Game
+                </button>
+                <button
+                  v-if="activeRoom.started && !activeRoom.finished"
+                  class="btn btn-red btn-sm"
+                  @click="skipQuestion"
+                >
+                  ⏭ Skip Soal
+                </button>
+              </div>
+            </div>
+
+            <!-- Stat boxes -->
+            <div class="stat-grid">
+              <div class="stat-box">
+                <div class="stat-num text-purple">
+                  {{ activeRoom.players.length }}
+                </div>
+                <div class="stat-label">Total Pemain</div>
+              </div>
+              <div class="stat-box">
+                <div class="stat-num text-amber">
+                  {{ activeRoom.started ? activeRoom.currentQuestion : 0 }}
+                </div>
+                <div class="stat-label">Soal Berjalan</div>
+              </div>
+              <div class="stat-box">
+                <div class="stat-num text-green">{{ answeredNow }}</div>
+                <div class="stat-label">Sudah Jawab</div>
+              </div>
+              <div class="stat-box">
+                <div class="stat-num">{{ topScore }}</div>
+                <div class="stat-label">Skor Tertinggi</div>
+              </div>
+            </div>
+
+            <!-- Soal sedang berjalan -->
+            <div v-if="activeRoom.started && !activeRoom.finished" class="card">
+              <div class="card-header">
+                <span class="card-title">Soal Saat Ini</span>
+                <div class="flex items-center gap-12">
+                  <div class="timer-ring" v-if="liveTimer > 0">
+                    {{ liveTimer }}s
+                  </div>
+                  <span class="text-muted" style="font-size: 0.8rem">
+                    {{ answeredNow }}/{{ activeRoom.players.length }} sudah
+                    menjawab
+                  </span>
+                </div>
+              </div>
+              <div v-if="currentQData">
+                <div
+                  style="font-size: 1rem; font-weight: 600; margin-bottom: 12px"
+                >
+                  {{ currentQData.question }}
+                </div>
+                <div class="q-progress-wrap mb-8" style="margin-bottom: 12px">
+                  <div
+                    class="q-progress"
+                    :style="{ width: (activeRoom.currentQuestion / activeRoom.totalQuestions * 100) + '%' }"
+                  ></div>
+                </div>
+                <!-- Distribusi jawaban realtime -->
+                <div class="answer-dist">
+                  <div
+                    class="text-muted mb-8"
+                    style="
+                      font-size: 0.75rem;
+                      text-transform: uppercase;
+                      letter-spacing: 0.05em;
+                      margin-bottom: 8px;
+                    "
+                  >
+                    Distribusi Jawaban Realtime
+                  </div>
+                  <div
+                    v-for="(opt, i) in currentQData.options"
+                    :key="i"
+                    class="ans-row"
+                  >
+                    <div
+                      class="ans-label"
+                      :class="i === currentQData.answer ? 'correct' : 'wrong'"
+                    >
+                      {{ ['A','B','C','D'][i] }}
+                    </div>
+                    <div class="ans-text">{{ opt }}</div>
+                    <div class="ans-bar-wrap">
+                      <div
+                        class="ans-bar"
+                        :class="i === currentQData.answer ? 'correct' : 'wrong'"
+                        :style="{ width: getAnswerPct(i) + '%' }"
+                      ></div>
+                    </div>
+                    <div
+                      class="ans-count"
+                      :class="i === currentQData.answer ? 'text-green' : 'text-muted'"
+                    >
+                      {{ getAnswerCount(i) }}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Grid: Pemain + Log Jawaban -->
+            <div class="grid2">
+              <!-- Tabel pemain + skor -->
+              <div class="card" style="margin-bottom: 0">
+                <div class="card-header">
+                  <span class="card-title">Pemain & Skor</span>
+                  <span class="badge badge-waiting"
+                    >{{ activeRoom.players.length }}</span
+                  >
+                </div>
+                <div
+                  v-if="activeRoom.players.length === 0"
+                  style="
+                    text-align: center;
+                    padding: 24px;
+                    color: var(--muted);
+                    font-size: 0.85rem;
+                  "
+                >
+                  Belum ada pemain yang join
+                </div>
+                <table v-else class="table">
+                  <thead>
+                    <tr>
+                      <th>#</th>
+                      <th>Nama</th>
+                      <th style="text-align: right">Skor</th>
+                      <th style="text-align: right">Streak</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr v-for="(p, i) in sortedPlayers" :key="p.id">
+                      <td class="rank">
+                        <span v-if="i===0">🥇</span>
+                        <span v-else-if="i===1">🥈</span>
+                        <span v-else-if="i===2">🥉</span>
+                        <span v-else>{{ i+1 }}</span>
+                      </td>
+                      <td>{{ p.name }}</td>
+                      <td style="text-align: right" class="score">
+                        {{ p.score.toLocaleString() }}
+                      </td>
+                      <td style="text-align: right">
+                        <span v-if="p.streak >= 2" style="color: var(--amber)"
+                          >🔥{{ p.streak }}</span
+                        >
+                        <span v-else class="text-muted">—</span>
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+
+              <!-- Log jawaban realtime -->
+              <div class="card" style="margin-bottom: 0">
+                <div class="card-header">
+                  <span class="card-title">Log Jawaban Live</span>
+                  <button
+                    class="btn btn-outline btn-sm"
+                    @click="answerLog = []"
+                  >
+                    Bersihkan
+                  </button>
+                </div>
+                <div class="log-wrap" ref="logWrap">
+                  <div
+                    v-if="answerLog.length === 0"
+                    style="color: var(--muted2); padding: 8px 0"
+                  >
+                    Menunggu jawaban masuk...
+                  </div>
+                  <div
+                    v-for="(entry, i) in answerLog"
+                    :key="i"
+                    class="log-entry"
+                    :class="entry.isCorrect ? 'log-correct' : 'log-wrong'"
+                  >
+                    <span class="log-time">{{ entry.time }}</span>
+                    <span>{{ entry.playerName }}</span>
+                    <span>→ {{ entry.isCorrect ? '✓ Benar' : '✗ Salah' }}</span>
+                    <span
+                      v-if="entry.isCorrect"
+                      style="margin-left: auto; color: var(--green)"
+                      >+{{ entry.points }}</span
+                    >
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Statistik per soal (setelah selesai atau review) -->
+            <div
+              v-if="questionHistory.length > 0"
+              class="card mt-20"
+              style="margin-top: 16px"
+            >
+              <div class="card-header">
+                <span class="card-title">Rekap Per Soal</span>
+              </div>
+              <div
+                v-for="(qs, idx) in questionHistory"
+                :key="idx"
+                style="
+                  margin-bottom: 16px;
+                  padding-bottom: 16px;
+                  border-bottom: 1px solid var(--border);
+                "
+              >
+                <div
+                  class="flex items-center justify-between"
+                  style="margin-bottom: 8px"
+                >
+                  <div>
+                    <span class="text-muted" style="font-size: 0.75rem"
+                      >Soal {{ idx+1 }}</span
+                    >
+                    <div style="font-weight: 600">
+                      {{ questions[idx] && questions[idx].question }}
+                    </div>
+                  </div>
+                  <div class="flex gap-8">
+                    <span class="badge badge-live"
+                      >{{ qs.correctCount }} benar</span
+                    >
+                    <span class="badge badge-done"
+                      >{{ qs.wrongCount }} salah</span
+                    >
+                  </div>
+                </div>
+                <!-- Mini bar chart distribusi jawaban -->
+                <div v-if="questions[idx]">
+                  <div
+                    v-for="(opt, oi) in questions[idx].options"
+                    :key="oi"
+                    class="ans-row"
+                    style="margin-bottom: 6px"
+                  >
+                    <div
+                      class="ans-label"
+                      :class="oi === questions[idx].answer ? 'correct' : 'wrong'"
+                    >
+                      {{ ['A','B','C','D'][oi] }}
+                    </div>
+                    <div class="ans-text">{{ opt }}</div>
+                    <div class="ans-bar-wrap">
+                      <div
+                        class="ans-bar"
+                        :class="oi === questions[idx].answer ? 'correct' : 'wrong'"
+                        :style="{ width: getHistAnswerPct(qs, oi) + '%' }"
+                      ></div>
+                    </div>
+                    <div
+                      class="ans-count"
+                      :class="oi === questions[idx].answer ? 'text-green' : 'text-muted'"
+                    >
+                      {{ getHistAnswerCount(qs, oi) }}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      const { createApp, ref, computed, reactive, nextTick } = Vue;
+      const socket = io("http://localhost:3000");
+
+      const QUESTIONS_REF = [
+        {
+          question: "Ibukota Indonesia adalah?",
+          options: ["Surabaya", "Jakarta", "Bandung", "Medan"],
+          answer: 1,
+        },
+        {
+          question: "Planet terbesar di Tata Surya kita adalah?",
+          options: ["Saturnus", "Neptunus", "Jupiter", "Uranus"],
+          answer: 2,
+        },
+        {
+          question: "Berapa hasil dari 15 × 8?",
+          options: ["110", "120", "130", "140"],
+          answer: 1,
+        },
+        {
+          question: "Siapa penemu bola lampu listrik?",
+          options: [
+            "Nikola Tesla",
+            "Albert Einstein",
+            "Thomas Edison",
+            "Isaac Newton",
+          ],
+          answer: 2,
+        },
+        {
+          question: "Unsur kimia dengan simbol 'Au' adalah?",
+          options: ["Perak", "Emas", "Tembaga", "Aluminium"],
+          answer: 1,
+        },
+        {
+          question: "Negara dengan luas wilayah terbesar di dunia?",
+          options: ["Amerika Serikat", "Kanada", "China", "Rusia"],
+          answer: 3,
+        },
+        {
+          question: "Berapa sisi yang dimiliki segienam (hexagon)?",
+          options: ["5", "6", "7", "8"],
+          answer: 1,
+        },
+        {
+          question: "Organ tubuh manakah yang memompa darah?",
+          options: ["Paru-paru", "Hati", "Jantung", "Ginjal"],
+          answer: 2,
+        },
+      ];
+
+      createApp({
+        data() {
+          return {
+            connected: false,
+            allRooms: [],
+            activeRoom: null,
+            activeRoomCode: null,
+
+            // realtime soal berjalan
+            currentQData: null,
+            liveTimer: 0,
+            timerInterval: null,
+            answeredNow: 0,
+            liveAnswers: {}, // { answerIndex: count }
+
+            // log jawaban
+            answerLog: [],
+
+            // history soal
+            questionHistory: [],
+
+            questions: QUESTIONS_REF,
+
+            clockInterval: null,
+          };
+        },
+
+        computed: {
+          sortedPlayers() {
+            if (!this.activeRoom) return [];
+            return [...this.activeRoom.players].sort(
+              (a, b) => b.score - a.score,
+            );
+          },
+          topScore() {
+            if (!this.activeRoom || this.activeRoom.players.length === 0)
+              return 0;
+            return Math.max(
+              ...this.activeRoom.players.map((p) => p.score),
+            ).toLocaleString();
+          },
+        },
+
+        methods: {
+          createRoom() {
+            socket.emit("host:create-room");
+          },
+
+          selectRoom(roomCode) {
+            this.activeRoomCode = roomCode;
+            this.answerLog = [];
+            this.questionHistory = [];
+            this.liveAnswers = {};
+            this.answeredNow = 0;
+            clearInterval(this.timerInterval);
+            socket.emit("host:register", roomCode);
+          },
+
+          startGame() {
+            if (this.activeRoomCode)
+              socket.emit("host:start-game", this.activeRoomCode);
+          },
+
+          skipQuestion() {
+            if (this.activeRoomCode)
+              socket.emit("host:skip-question", this.activeRoomCode);
+          },
+
+          refreshRooms() {
+            socket.emit("host:get-all-rooms");
+          },
+
+          formatTime(iso) {
+            if (!iso) return "—";
+            return new Date(iso).toLocaleTimeString("id-ID", {
+              hour: "2-digit",
+              minute: "2-digit",
+            });
+          },
+
+          getAnswerCount(optIdx) {
+            return this.liveAnswers[optIdx] || 0;
+          },
+
+          getAnswerPct(optIdx) {
+            const total = Object.values(this.liveAnswers).reduce(
+              (a, b) => a + b,
+              0,
+            );
+            if (total === 0) return 0;
+            return Math.round(((this.liveAnswers[optIdx] || 0) / total) * 100);
+          },
+
+          getHistAnswerCount(qs, optIdx) {
+            return (qs.distribution && qs.distribution[optIdx]) || 0;
+          },
+
+          getHistAnswerPct(qs, optIdx) {
+            if (!qs.distribution) return 0;
+            const total = Object.values(qs.distribution).reduce(
+              (a, b) => a + b,
+              0,
+            );
+            if (!total) return 0;
+            return Math.round(((qs.distribution[optIdx] || 0) / total) * 100);
+          },
+
+          startLiveTimer(limit) {
+            this.liveTimer = limit;
+            clearInterval(this.timerInterval);
+            this.timerInterval = setInterval(() => {
+              this.liveTimer = Math.max(0, this.liveTimer - 1);
+              if (this.liveTimer === 0) clearInterval(this.timerInterval);
+            }, 1000);
+          },
+
+          scrollLog() {
+            nextTick(() => {
+              const el = this.$refs.logWrap;
+              if (el) el.scrollTop = el.scrollHeight;
+            });
+          },
+        },
+
+        mounted() {
+          // Clock update
+          this.clockInterval = setInterval(() => this.$forceUpdate(), 1000);
+
+          socket.on("connect", () => {
+            this.connected = true;
+            socket.emit("host:get-all-rooms");
+          });
+          socket.on("disconnect", () => {
+            this.connected = false;
+          });
+
+          socket.on("host:all-rooms", (rooms) => {
+            this.allRooms = rooms;
+          });
+
+          socket.on("host:room-created", ({ roomCode }) => {
+            socket.emit("host:get-all-rooms");
+            this.selectRoom(roomCode);
+          });
+
+          socket.on("host:room-state", (state) => {
+            this.activeRoom = state;
+            // update allRooms entry
+            const idx = this.allRooms.findIndex(
+              (r) => r.roomCode === state.roomCode,
+            );
+            const summary = {
+              roomCode: state.roomCode,
+              playerCount: state.players.length,
+              started: state.started,
+              finished: state.finished,
+              currentQuestion: state.currentQuestion,
+              totalQuestions: state.totalQuestions,
+              createdAt: state.createdAt,
+            };
+            if (idx >= 0) this.allRooms[idx] = summary;
+            else this.allRooms.push(summary);
+          });
+
+          socket.on("host:player-joined", ({ players }) => {
+            if (this.activeRoom) this.activeRoom.players = players;
+          });
+
+          socket.on("host:player-left", ({ players }) => {
+            if (this.activeRoom) this.activeRoom.players = players;
+          });
+
+          socket.on("host:game-started", () => {
+            if (this.activeRoom) this.activeRoom.started = true;
+          });
+
+          socket.on("host:new-question", (data) => {
+            this.currentQData = this.questions[data.index];
+            this.liveAnswers = {};
+            this.answeredNow = 0;
+            if (this.activeRoom) this.activeRoom.currentQuestion = data.index;
+            this.startLiveTimer(data.timeLimit);
+          });
+
+          socket.on("host:answer-received", (data) => {
+            this.answeredNow = data.totalAnswered;
+            this.liveAnswers[data.answerIndex] =
+              (this.liveAnswers[data.answerIndex] || 0) + 1;
+            const t = new Date().toLocaleTimeString("id-ID", {
+              hour: "2-digit",
+              minute: "2-digit",
+              second: "2-digit",
+            });
+            this.answerLog.unshift({
+              time: t,
+              playerName: data.playerName,
+              isCorrect: data.isCorrect,
+              points: data.points,
+            });
+            if (this.answerLog.length > 50) this.answerLog.pop();
+          });
+
+          socket.on("host:question-stats", (data) => {
+            clearInterval(this.timerInterval);
+            // Bangun distribution dari answers
+            const dist = {};
+            data.stats.answers.forEach((a) => {
+              dist[a.answerIndex] = (dist[a.answerIndex] || 0) + 1;
+            });
+            this.questionHistory.push({
+              questionIndex: data.questionIndex,
+              distribution: dist,
+              correctCount: data.stats.answers.filter((a) => a.isCorrect)
+                .length,
+              wrongCount: data.stats.answers.filter((a) => !a.isCorrect).length,
+            });
+            if (data.leaderboard && this.activeRoom)
+              this.activeRoom.players = data.leaderboard;
+          });
+
+          socket.on("host:game-over", ({ final, room }) => {
+            if (this.activeRoom) {
+              this.activeRoom.finished = true;
+              this.activeRoom.players = final;
+            }
+            clearInterval(this.timerInterval);
+            socket.emit("host:get-all-rooms");
+          });
+        },
+
+        unmounted() {
+          clearInterval(this.clockInterval);
+          clearInterval(this.timerInterval);
+        },
+      }).mount("#app");
+    </script>
+  </body>
+</html>

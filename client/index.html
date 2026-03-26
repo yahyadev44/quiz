@@ -1,0 +1,937 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, user-scalable=no"
+    />
+    <title>QuizBattle — Join & Main</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Syne:wght@400;700;800&family=DM+Sans:wght@400;500;600&display=swap"
+      rel="stylesheet"
+    />
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    <script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
+    <style>
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+      :root {
+        --bg: #0d0d16;
+        --s1: #14141e;
+        --s2: #1c1c28;
+        --border: #2e2e42;
+        --purple: #8b7cf8;
+        --green: #4ade80;
+        --red: #f87171;
+        --amber: #fbbf24;
+        --text: #e4e4f0;
+        --muted: #6e6e90;
+        --r: 14px;
+      }
+      body {
+        font-family: "DM Sans", sans-serif;
+        background: var(--bg);
+        color: var(--text);
+        min-height: 100vh;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        padding: 20px;
+        background-image:
+          radial-gradient(
+            ellipse at 30% 20%,
+            rgba(139, 124, 248, 0.07) 0%,
+            transparent 55%
+          ),
+          radial-gradient(
+            ellipse at 75% 80%,
+            rgba(74, 222, 128, 0.05) 0%,
+            transparent 50%
+          );
+      }
+
+      #app {
+        width: 100%;
+        max-width: 480px;
+      }
+
+      /* ── Typography ── */
+      .brand {
+        font-family: "Syne", sans-serif;
+        font-weight: 800;
+        font-size: 2rem;
+        letter-spacing: -1px;
+        background: linear-gradient(135deg, #8b7cf8, #4ade80);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+        background-clip: text;
+      }
+      h2 {
+        font-family: "Syne", sans-serif;
+        font-weight: 700;
+        font-size: 1.3rem;
+      }
+
+      /* ── Card ── */
+      .card {
+        background: var(--s1);
+        border: 1px solid var(--border);
+        border-radius: 20px;
+        padding: 32px 28px;
+      }
+      .inner-card {
+        background: var(--s2);
+        border: 1px solid var(--border);
+        border-radius: var(--r);
+        padding: 16px 18px;
+      }
+
+      /* ── Input ── */
+      .input {
+        width: 100%;
+        background: var(--s2);
+        border: 1.5px solid var(--border);
+        border-radius: 10px;
+        padding: 13px 16px;
+        color: var(--text);
+        font-size: 1rem;
+        font-family: "DM Sans", sans-serif;
+        transition: border-color 0.2s;
+        outline: none;
+      }
+      .input:focus {
+        border-color: var(--purple);
+      }
+      .input::placeholder {
+        color: var(--muted);
+      }
+      .input-code {
+        text-transform: uppercase;
+        letter-spacing: 6px;
+        font-family: "Syne", sans-serif;
+        font-weight: 700;
+        font-size: 1.2rem;
+        text-align: center;
+      }
+
+      /* ── Buttons ── */
+      .btn {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        width: 100%;
+        padding: 14px;
+        border-radius: 12px;
+        border: none;
+        font-size: 1rem;
+        font-weight: 600;
+        font-family: "DM Sans", sans-serif;
+        cursor: pointer;
+        transition: all 0.15s;
+      }
+      .btn:active {
+        transform: scale(0.98);
+      }
+      .btn-join {
+        background: linear-gradient(135deg, var(--purple), #6c5ff0);
+        color: #fff;
+        font-family: "Syne", sans-serif;
+        font-weight: 700;
+        font-size: 1.05rem;
+        padding: 16px;
+      }
+      .btn-join:hover {
+        opacity: 0.9;
+      }
+      .btn:disabled {
+        opacity: 0.35;
+        cursor: not-allowed;
+      }
+
+      /* ── Option buttons ── */
+      .option-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 10px;
+        margin-top: 16px;
+      }
+      .option-btn {
+        background: var(--s2);
+        border: 2px solid var(--border);
+        border-radius: var(--r);
+        padding: 16px 14px;
+        color: var(--text);
+        font-size: 0.9rem;
+        font-weight: 500;
+        font-family: "DM Sans", sans-serif;
+        cursor: pointer;
+        text-align: left;
+        display: flex;
+        align-items: flex-start;
+        gap: 10px;
+        min-height: 68px;
+        transition: all 0.15s;
+      }
+      .option-btn:not(:disabled):hover {
+        border-color: var(--purple);
+        background: rgba(139, 124, 248, 0.08);
+        transform: translateY(-2px);
+      }
+      .option-btn:disabled {
+        cursor: not-allowed;
+      }
+      .option-btn.selected {
+        border-color: var(--purple);
+        background: rgba(139, 124, 248, 0.15);
+      }
+      .option-btn.correct {
+        border-color: var(--green);
+        background: rgba(74, 222, 128, 0.12);
+      }
+      .option-btn.wrong {
+        border-color: var(--red);
+        background: rgba(248, 113, 113, 0.1);
+      }
+
+      .opt-letter {
+        width: 26px;
+        height: 26px;
+        border-radius: 6px;
+        background: var(--border);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: 700;
+        font-size: 0.75rem;
+        flex-shrink: 0;
+      }
+      .selected .opt-letter {
+        background: var(--purple);
+        color: #fff;
+      }
+      .correct .opt-letter {
+        background: var(--green);
+        color: #0d0d16;
+      }
+      .wrong .opt-letter {
+        background: var(--red);
+        color: #fff;
+      }
+
+      /* ── Timer ── */
+      .timer-bar-wrap {
+        background: var(--s2);
+        border-radius: 99px;
+        height: 7px;
+        overflow: hidden;
+        margin: 12px 0;
+      }
+      .timer-bar {
+        height: 100%;
+        border-radius: 99px;
+        background: linear-gradient(90deg, var(--green), var(--purple));
+        transition: width 0.4s linear;
+      }
+      .timer-bar.warn {
+        background: linear-gradient(90deg, var(--amber), var(--red));
+      }
+
+      /* ── Progress dots ── */
+      .dots {
+        display: flex;
+        gap: 5px;
+        justify-content: center;
+        margin-bottom: 16px;
+      }
+      .dot {
+        width: 7px;
+        height: 7px;
+        border-radius: 99px;
+        background: var(--border);
+        transition: all 0.3s;
+      }
+      .dot.done {
+        background: var(--green);
+      }
+      .dot.active {
+        background: var(--purple);
+        width: 22px;
+      }
+
+      /* ── Leaderboard ── */
+      .lb-row {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 11px 14px;
+        border-radius: 10px;
+        margin-bottom: 7px;
+        background: var(--s2);
+        border: 1px solid var(--border);
+      }
+      .lb-row.me {
+        border-color: var(--purple);
+        background: rgba(139, 124, 248, 0.08);
+      }
+      .lb-row.top1 {
+        border-color: var(--amber);
+        background: rgba(251, 191, 36, 0.07);
+      }
+      .lb-rank {
+        font-family: "Syne", sans-serif;
+        font-weight: 800;
+        width: 28px;
+        text-align: center;
+      }
+      .lb-name {
+        flex: 1;
+        font-weight: 500;
+      }
+      .lb-score {
+        font-family: "Syne", sans-serif;
+        font-weight: 700;
+        color: var(--green);
+      }
+
+      /* ── Result feedback ── */
+      .result-box {
+        border-radius: var(--r);
+        padding: 14px 16px;
+        text-align: center;
+        margin-top: 14px;
+        font-weight: 600;
+      }
+      .result-correct {
+        background: rgba(74, 222, 128, 0.1);
+        border: 1px solid rgba(74, 222, 128, 0.3);
+        color: var(--green);
+      }
+      .result-wrong {
+        background: rgba(248, 113, 113, 0.1);
+        border: 1px solid rgba(248, 113, 113, 0.25);
+        color: var(--red);
+      }
+
+      /* ── Waiting ── */
+      .waiting-pulse {
+        animation: pulse 1.5s ease-in-out infinite;
+      }
+      @keyframes pulse {
+        0%,
+        100% {
+          opacity: 1;
+        }
+        50% {
+          opacity: 0.4;
+        }
+      }
+
+      /* ── Podium ── */
+      .podium-row {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        padding: 14px 18px;
+        border-radius: 12px;
+        background: var(--s2);
+        border: 1px solid var(--border);
+        margin-bottom: 9px;
+      }
+      .podium-row.me {
+        border-color: var(--purple);
+      }
+      .podium-row:first-child {
+        background: rgba(251, 191, 36, 0.08);
+        border-color: var(--amber);
+        padding: 18px;
+      }
+      .podium-pos {
+        font-family: "Syne", sans-serif;
+        font-weight: 800;
+        font-size: 1.6rem;
+        width: 36px;
+      }
+      .podium-name {
+        flex: 1;
+        font-weight: 600;
+      }
+      .podium-score {
+        font-family: "Syne", sans-serif;
+        font-weight: 700;
+        font-size: 1.1rem;
+      }
+
+      /* ── Streak ── */
+      .streak {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        padding: 3px 10px;
+        border-radius: 99px;
+        background: rgba(251, 191, 36, 0.12);
+        color: var(--amber);
+        font-size: 0.8rem;
+        font-weight: 700;
+      }
+
+      /* ── Error ── */
+      .error {
+        background: rgba(248, 113, 113, 0.1);
+        border: 1px solid rgba(248, 113, 113, 0.25);
+        border-radius: 10px;
+        padding: 10px 14px;
+        color: var(--red);
+        font-size: 0.875rem;
+        margin-top: 12px;
+      }
+
+      /* ── Utils ── */
+      .mt-8 {
+        margin-top: 8px;
+      }
+      .mt-12 {
+        margin-top: 12px;
+      }
+      .mt-16 {
+        margin-top: 16px;
+      }
+      .mt-20 {
+        margin-top: 20px;
+      }
+      .mt-24 {
+        margin-top: 24px;
+      }
+      .mb-8 {
+        margin-bottom: 8px;
+      }
+      .text-center {
+        text-align: center;
+      }
+      .text-muted {
+        color: var(--muted);
+      }
+      .flex {
+        display: flex;
+      }
+      .gap-8 {
+        gap: 8px;
+      }
+      .items-center {
+        align-items: center;
+      }
+      .justify-between {
+        justify-content: space-between;
+      }
+
+      /* ── Fade transition ── */
+      .fade-enter-active,
+      .fade-leave-active {
+        transition:
+          opacity 0.25s,
+          transform 0.25s;
+      }
+      .fade-enter-from {
+        opacity: 0;
+        transform: translateY(12px);
+      }
+      .fade-leave-to {
+        opacity: 0;
+        transform: translateY(-12px);
+      }
+    </style>
+  </head>
+  <body>
+    <div id="app">
+      <!-- ════ JOIN ════ -->
+      <transition name="fade">
+        <div v-if="screen==='join'" class="card">
+          <div class="text-center mb-8">
+            <div class="brand">QuizBattle ⚡</div>
+            <div class="text-muted mt-8" style="font-size: 0.875rem">
+              Masukkan nama dan kode room untuk mulai
+            </div>
+          </div>
+
+          <div class="mt-20">
+            <div
+              class="text-muted mb-8"
+              style="
+                font-size: 0.75rem;
+                text-transform: uppercase;
+                letter-spacing: 0.06em;
+              "
+            >
+              Nama Kamu
+            </div>
+            <input
+              v-model="playerName"
+              class="input"
+              placeholder="Nama pemain..."
+              @keyup.enter="focusCode"
+            />
+          </div>
+
+          <div class="mt-12">
+            <div
+              class="text-muted mb-8"
+              style="
+                font-size: 0.75rem;
+                text-transform: uppercase;
+                letter-spacing: 0.06em;
+              "
+            >
+              Kode Room
+            </div>
+            <input
+              v-model="roomCodeInput"
+              class="input input-code"
+              placeholder="_ _ _ _ _"
+              maxlength="5"
+              ref="codeInput"
+              @keyup.enter="joinRoom"
+            />
+          </div>
+
+          <button
+            class="btn btn-join mt-20"
+            @click="joinRoom"
+            :disabled="!playerName.trim() || !roomCodeInput.trim()"
+          >
+            Masuk Room →
+          </button>
+
+          <div v-if="errorMsg" class="error">⚠ {{ errorMsg }}</div>
+        </div>
+      </transition>
+
+      <!-- ════ WAITING ════ -->
+      <transition name="fade">
+        <div v-if="screen==='waiting'" class="card">
+          <div class="text-center">
+            <div
+              style="font-size: 2rem; margin-bottom: 8px"
+              class="waiting-pulse"
+            >
+              ⏳
+            </div>
+            <h2>Room {{ roomCode }}</h2>
+            <div class="text-muted mt-8">
+              Halo,
+              <strong style="color: var(--text)">{{ playerName }}</strong>!
+            </div>
+            <div class="text-muted mt-8" style="font-size: 0.875rem">
+              Menunggu host memulai game...
+            </div>
+          </div>
+          <div class="inner-card mt-20">
+            <div
+              class="text-muted mb-8"
+              style="
+                font-size: 0.75rem;
+                text-transform: uppercase;
+                letter-spacing: 0.05em;
+              "
+            >
+              Pemain di room ini
+            </div>
+            <div
+              class="flex"
+              style="flex-wrap: wrap; gap: 8px; margin-top: 8px"
+            >
+              <span
+                v-for="p in players"
+                :key="p.id"
+                style="
+                  background: var(--border);
+                  border-radius: 99px;
+                  padding: 5px 12px;
+                  font-size: 0.8rem;
+                "
+                :style="p.name === playerName ? 'background:rgba(139,124,248,0.2);color:var(--purple)' : ''"
+              >
+                {{ p.name === playerName ? '👤 ' : '' }}{{ p.name }}
+              </span>
+            </div>
+          </div>
+        </div>
+      </transition>
+
+      <!-- ════ STARTING ════ -->
+      <transition name="fade">
+        <div v-if="screen==='starting'" class="card text-center">
+          <div style="font-size: 3rem; margin-bottom: 12px">🎮</div>
+          <div class="brand" style="font-size: 1.6rem">Siap-siap!</div>
+          <div class="text-muted mt-8">Game dimulai sebentar lagi...</div>
+          <div class="timer-bar-wrap mt-16">
+            <div
+              class="timer-bar"
+              style="animation: shrink 2s linear forwards"
+            ></div>
+          </div>
+          <style>
+            @keyframes shrink {
+              to {
+                width: 0;
+              }
+            }
+          </style>
+        </div>
+      </transition>
+
+      <!-- ════ QUESTION ════ -->
+      <transition name="fade">
+        <div v-if="screen==='question'" class="card">
+          <!-- Progress -->
+          <div class="dots">
+            <div
+              v-for="i in totalQ"
+              :key="i"
+              class="dot"
+              :class="{done:i-1<qIndex, active:i-1===qIndex}"
+            ></div>
+          </div>
+
+          <!-- Header -->
+          <div class="flex items-center justify-between mb-8">
+            <span class="text-muted" style="font-size: 0.8rem"
+              >Soal {{ qIndex+1 }} / {{ totalQ }}</span
+            >
+            <div class="flex items-center gap-8">
+              <span v-if="streak>=2" class="streak">🔥 {{ streak }}x</span>
+              <span
+                :style="timeLeft<=5?'color:var(--red)':'color:var(--amber)'"
+                style="
+                  font-family: Syne, sans-serif;
+                  font-weight: 700;
+                  font-size: 1.1rem;
+                "
+                >{{ timeLeft }}s</span
+              >
+            </div>
+          </div>
+
+          <!-- Timer bar -->
+          <div class="timer-bar-wrap">
+            <div
+              class="timer-bar"
+              :class="{warn:timeLeft<=5}"
+              :style="{width:(timeLeft/timeLimit*100)+'%'}"
+            ></div>
+          </div>
+
+          <!-- Soal -->
+          <div
+            style="
+              font-size: 1.05rem;
+              font-weight: 600;
+              line-height: 1.55;
+              margin: 16px 0;
+              min-height: 56px;
+            "
+          >
+            {{ question }}
+          </div>
+
+          <!-- Opsi -->
+          <div class="option-grid">
+            <button
+              v-for="(opt,i) in options"
+              :key="i"
+              class="option-btn"
+              :class="{
+          selected: selected===i && !showResult,
+          correct: showResult && i===correctAns,
+          wrong: showResult && selected===i && i!==correctAns
+        }"
+              :disabled="answered"
+              @click="submitAnswer(i)"
+            >
+              <span class="opt-letter">{{ ['A','B','C','D'][i] }}</span>
+              <span>{{ opt }}</span>
+            </button>
+          </div>
+
+          <!-- Feedback -->
+          <div v-if="showResult">
+            <div
+              v-if="lastResult && lastResult.isCorrect"
+              class="result-box result-correct"
+            >
+              ✓ Benar! <strong>+{{ lastResult.pointsEarned }}</strong> poin
+              <span
+                v-if="lastResult.streak>=2"
+                class="streak"
+                style="margin-left: 8px"
+                >🔥{{ lastResult.streak }}x streak</span
+              >
+            </div>
+            <div v-else-if="lastResult" class="result-box result-wrong">
+              ✗ Salah — Jawaban benar:
+              <strong>{{ ['A','B','C','D'][correctAns] }}</strong>
+            </div>
+          </div>
+
+          <div
+            v-if="answered && !showResult"
+            class="text-center text-muted mt-12"
+            style="font-size: 0.875rem"
+          >
+            ⏳ Menunggu pemain lain...
+          </div>
+        </div>
+      </transition>
+
+      <!-- ════ LEADERBOARD ════ -->
+      <transition name="fade">
+        <div v-if="screen==='leaderboard'" class="card">
+          <div class="flex items-center gap-8 mb-16">
+            <h2>🏆 Papan Skor</h2>
+            <span style="font-size: 0.8rem; color: var(--muted)"
+              >Soal {{ qIndex }} / {{ totalQ }}</span
+            >
+          </div>
+          <div v-for="(p,i) in leaderboard" :key="p.id">
+            <div class="lb-row" :class="{me:p.name===playerName, top1:i===0}">
+              <div class="lb-rank">
+                <span v-if="i===0">🥇</span>
+                <span v-else-if="i===1">🥈</span>
+                <span v-else-if="i===2">🥉</span>
+                <span v-else style="color: var(--muted)">{{ i+1 }}</span>
+              </div>
+              <div class="lb-name">
+                {{ p.name }}
+                <span
+                  v-if="p.name===playerName"
+                  style="color: var(--purple); font-size: 0.75rem"
+                  >(kamu)</span
+                >
+              </div>
+              <div class="lb-score">{{ p.score.toLocaleString() }}</div>
+            </div>
+          </div>
+          <div class="text-center text-muted mt-16" style="font-size: 0.8rem">
+            Soal berikutnya sebentar...
+          </div>
+        </div>
+      </transition>
+
+      <!-- ════ GAME OVER ════ -->
+      <transition name="fade">
+        <div v-if="screen==='gameover'" class="card">
+          <div class="text-center mb-20">
+            <div style="font-size: 2.5rem">🎉</div>
+            <div class="brand mt-8" style="font-size: 1.7rem">Selesai!</div>
+            <div class="text-muted mt-8">
+              Kamu selesai di posisi
+              <strong style="color: var(--purple)">{{ myRank }}</strong>
+            </div>
+          </div>
+          <div
+            v-for="(p,i) in finalScores"
+            :key="p.id"
+            class="podium-row"
+            :class="{me:p.name===playerName}"
+          >
+            <div class="podium-pos">
+              <span v-if="i===0">🥇</span>
+              <span v-else-if="i===1">🥈</span>
+              <span v-else-if="i===2">🥉</span>
+              <span v-else style="font-size: 1rem; color: var(--muted)"
+                >#{{ i+1 }}</span
+              >
+            </div>
+            <div class="podium-name">
+              {{ p.name }}
+              <span
+                v-if="p.name===playerName"
+                style="color: var(--purple); font-size: 0.75rem"
+              >
+                ← kamu</span
+              >
+            </div>
+            <div
+              class="podium-score"
+              :style="i===0?'color:var(--amber)':'color:var(--green)'"
+            >
+              {{ p.score.toLocaleString() }}
+            </div>
+          </div>
+          <button
+            class="btn btn-join mt-20"
+            style="
+              background: var(--s2);
+              color: var(--text);
+              border: 1px solid var(--border);
+            "
+            @click="resetGame"
+          >
+            Main Lagi
+          </button>
+        </div>
+      </transition>
+    </div>
+
+    <script>
+      const { createApp } = Vue;
+      const socket = io("http://localhost:3000");
+
+      createApp({
+        data() {
+          return {
+            screen: "join",
+            playerName: "",
+            roomCode: "",
+            roomCodeInput: "",
+            errorMsg: "",
+            players: [],
+
+            // Question state
+            qIndex: 0,
+            totalQ: 0,
+            question: "",
+            options: [],
+            timeLimit: 20,
+            timeLeft: 20,
+            timerInterval: null,
+            answered: false,
+            selected: null,
+            showResult: false,
+            correctAns: null,
+            lastResult: null,
+            streak: 0,
+
+            // Scores
+            leaderboard: [],
+            finalScores: [],
+          };
+        },
+
+        computed: {
+          myRank() {
+            const idx = this.finalScores.findIndex(
+              (p) => p.name === this.playerName,
+            );
+            return idx >= 0 ? `#${idx + 1}` : "—";
+          },
+        },
+
+        methods: {
+          focusCode() {
+            this.$refs.codeInput && this.$refs.codeInput.focus();
+          },
+
+          joinRoom() {
+            if (!this.playerName.trim()) {
+              this.errorMsg = "Masukkan namamu!";
+              return;
+            }
+            if (!this.roomCodeInput.trim()) {
+              this.errorMsg = "Masukkan kode room!";
+              return;
+            }
+            this.errorMsg = "";
+            socket.emit("join-room", {
+              roomCode: this.roomCodeInput.trim().toUpperCase(),
+              playerName: this.playerName.trim(),
+            });
+          },
+
+          submitAnswer(i) {
+            if (this.answered) return;
+            this.answered = true;
+            this.selected = i;
+            clearInterval(this.timerInterval);
+            socket.emit("submit-answer", {
+              roomCode: this.roomCode,
+              answerIndex: i,
+            });
+          },
+
+          startTimer() {
+            this.timeLeft = this.timeLimit;
+            clearInterval(this.timerInterval);
+            this.timerInterval = setInterval(() => {
+              this.timeLeft = Math.max(0, this.timeLeft - 1);
+              if (this.timeLeft === 0) {
+                clearInterval(this.timerInterval);
+                if (!this.answered) this.answered = true;
+              }
+            }, 1000);
+          },
+
+          resetGame() {
+            this.screen = "join";
+            this.roomCode = "";
+            this.roomCodeInput = "";
+            this.errorMsg = "";
+            this.players = [];
+            this.streak = 0;
+          },
+        },
+
+        mounted() {
+          socket.on("joined-room", ({ roomCode }) => {
+            this.roomCode = roomCode;
+            this.screen = "waiting";
+          });
+          socket.on("players-updated", (p) => {
+            this.players = p;
+          });
+          socket.on("error-msg", (m) => {
+            this.errorMsg = m;
+          });
+
+          socket.on("game-starting", () => {
+            this.screen = "starting";
+          });
+
+          socket.on("new-question", (data) => {
+            this.qIndex = data.index;
+            this.totalQ = data.total;
+            this.question = data.question;
+            this.options = data.options;
+            this.timeLimit = data.timeLimit;
+            this.answered = false;
+            this.selected = null;
+            this.showResult = false;
+            this.correctAns = null;
+            this.screen = "question";
+            this.startTimer();
+          });
+
+          socket.on("answer-result", (r) => {
+            this.lastResult = r;
+            this.streak = r.streak;
+          });
+
+          socket.on("question-ended", ({ correctAnswer }) => {
+            this.correctAns = correctAnswer;
+            this.showResult = true;
+            clearInterval(this.timerInterval);
+          });
+
+          socket.on("leaderboard-update", (lb) => {
+            this.leaderboard = lb;
+            setTimeout(() => {
+              this.screen = "leaderboard";
+            }, 1400);
+          });
+
+          socket.on("game-over", (scores) => {
+            this.finalScores = scores;
+            this.screen = "gameover";
+          });
+        },
+      }).mount("#app");
+    </script>
+  </body>
+</html>
